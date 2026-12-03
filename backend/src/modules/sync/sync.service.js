@@ -16,6 +16,7 @@ const { ApiError } = require("../../middleware/errorHandler");
 const dispatchersService = require("../dispatchers/dispatchers.service");
 const ratesService = require("../rates/rates.service");
 const payrollWeeksService = require("../payrollWeeks/payrollWeeks.service");
+const trackingExclusionsService = require("../trackingExclusions/trackingExclusions.service");
 const { readDispatcherSheet, resolveWeek } = require("./sheetReader");
 const weekCalendar = require("../../utils/weekCalendar");
 const calendarService = require("../calendar/calendar.service");
@@ -155,7 +156,15 @@ async function syncOneWeek(
       );
     }
     const parsed = await sheetCache.get(dispatcher.id);
-    const outcome = resolveWeek(parsed, year, month, weekNumber);
+    ctx.excludedDriverNamesPromise ??= trackingExclusionsService.fetchNames();
+    const excludedDriverNames = await ctx.excludedDriverNamesPromise;
+    const outcome = resolveWeek(
+      parsed,
+      year,
+      month,
+      weekNumber,
+      excludedDriverNames,
+    );
 
     // The sheet may have WEEK blocks the calendar doesn't have (or the
     // other way round). Say so instead of silently ignoring it.
@@ -179,6 +188,8 @@ async function syncOneWeek(
         periodMonth: month,
         weekNumber,
         grossAmount: outcome.gross,
+        trackingBasisAmount: outcome.trackingBasisAmount,
+        trackingExcludedLoadCount: outcome.trackingExcludedLoadCount,
         syncSource: "google_sheets",
         grossPercentage: trackingProperties.grossPercentage,
         trackingPercentage: trackingProperties.trackingPercentage,
@@ -595,6 +606,10 @@ async function getStatus(year, month) {
         state,
         canSync: ended && hasSheet(d),
         grossAmount: hasGross ? pay.grossAmount : null,
+        trackingBasisAmount: hasGross ? pay.trackingBasisAmount : null,
+        trackingExcludedLoadCount: hasGross
+          ? pay.trackingExcludedLoadCount
+          : null,
         grossPercentage: hasGross ? pay.grossPercentage : null,
         trackingPercentage: hasGross ? pay.trackingPercentage : null,
         trackingFeeAmount: hasGross ? pay.trackingFeeAmount : null,

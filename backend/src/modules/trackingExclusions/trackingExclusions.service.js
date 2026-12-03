@@ -22,6 +22,15 @@ async function fetchAll() {
   return rows.map(toApiShape);
 }
 
+async function fetchNames() {
+  const rows = await dbQuery(
+    queries.selectNames,
+    [],
+    "trackingExcludedDrivers.selectNames",
+  );
+  return rows.map((row) => row.driver_name);
+}
+
 async function create(input, actor) {
   const driverName = String(input?.driverName ?? "").trim();
   if (!driverName) {
@@ -65,4 +74,4 @@ async function remove(id) {
   return { id: parsedId, deleted: true };
 }
 
-module.exports = { fetchAll, create, remove };
+module.exports = { fetchAll, fetchNames, create, remove };

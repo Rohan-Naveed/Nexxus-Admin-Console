@@ -1,6 +1,8 @@
 const crypto = require("crypto");
 const pool = require("../../db/pool");
 const dispatchersService = require("../dispatchers/dispatchers.service");
+const ratesService = require("../rates/rates.service");
+const trackingExclusionsService = require("../trackingExclusions/trackingExclusions.service");
 const { readDispatcherSheet, resolveWeek } = require("./sheetReader");
 
 const TEST_DISPATCHER_ID = 1;
@@ -55,6 +57,8 @@ async function simulate() {
 
   const runId = crypto.randomUUID();
   let parsed = null;
+  let excludedDriverNames = [];
+  let trackingProperties = null;
   let outcome;
   let readError = null;
   try {
@@ -62,7 +66,17 @@ async function simulate() {
       dispatcher.googleSheetId.trim(),
       dispatcher.googleSheetTab.trim(),
     );
-    outcome = resolveWeek(parsed, periodYear, periodMonth, weekNumber);
+    excludedDriverNames = await trackingExclusionsService.fetchNames();
+    outcome = resolveWeek(
+      parsed,
+      periodYear,
+      periodMonth,
+      weekNumber,
+      excludedDriverNames,
+    );
+    if (outcome.status === "success") {
+      trackingProperties = await ratesService.fetchTrackingProperties();
+    }
   } catch (err) {
     readError = err;
     outcome = { status: "failed" };
@@ -84,6 +98,10 @@ async function simulate() {
     console.log(`Sheet rows: ${weekBlock.startRow}-${weekBlock.endRow}`);
     console.log(`Numeric commission cells: ${weekBlock.loads}`);
     console.log(`Commission column sum: ${weekBlock.sum}`);
+    console.log(`Eligible tracking commission: ${outcome.trackingBasisAmount}`);
+    console.log(
+      `Loads excluded from tracking: ${outcome.trackingExcludedLoadCount ?? "unknown"}`,
+    );
     console.log(`Weekly total cell: ${weekBlock.total}`);
   }
   if (outcome.note || outcome.reason) {
@@ -95,12 +113,21 @@ async function simulate() {
   }
 
   if (outcome.status === "success") {
+    const trackingFeeAmount =
+      outcome.trackingBasisAmount == null
+        ? null
+        : (outcome.trackingBasisAmount /
+            (trackingProperties.grossPercentage / 100)) *
+          (trackingProperties.trackingPercentage / 100);
     printRecord("WOULD UPSERT payroll_weeks", {
       dispatcher_id: dispatcher.id,
       period_year: periodYear,
       period_month: periodMonth,
       week_number: weekNumber,
       gross_amount: outcome.gross,
+      tracking_basis_amount: outcome.trackingBasisAmount,
+      tracking_excluded_load_count: outcome.trackingExcludedLoadCount,
+      tracking_fee_amount: trackingFeeAmount,
       sync_source: "google_sheets",
       synced_at: "database-generated timestamp",
       updated_at: "database-generated on conflict",

@@ -25,6 +25,9 @@ export const WEEKLY_GROSS_USD = {};
 export const WEEKLY_GROSS_HISTORY = {};
 export const WEEKLY_TRACKING_USD = {};
 export const WEEKLY_TRACKING_HISTORY = {};
+export const WEEKLY_TRACKING_BASIS_USD = {};
+export const WEEKLY_TRACKING_BASIS_HISTORY = {};
+export const WEEKLY_TRACKING_EXCLUDED_LOADS = {};
 export const WEEKLY_GROSS_PERCENTAGES = {};
 export const WEEKLY_TRACKING_PERCENTAGES = {};
 export const YEARLY_GROSS_HISTORY = {};
@@ -42,6 +45,9 @@ export function setPayrollData({ weeks = [], usdRates = [] } = {}) {
   clear(WEEKLY_GROSS_HISTORY);
   clear(WEEKLY_TRACKING_USD);
   clear(WEEKLY_TRACKING_HISTORY);
+  clear(WEEKLY_TRACKING_BASIS_USD);
+  clear(WEEKLY_TRACKING_BASIS_HISTORY);
+  clear(WEEKLY_TRACKING_EXCLUDED_LOADS);
   clear(WEEKLY_GROSS_PERCENTAGES);
   clear(WEEKLY_TRACKING_PERCENTAGES);
   clear(YEARLY_GROSS_HISTORY);
@@ -66,6 +72,14 @@ export function setPayrollData({ weeks = [], usdRates = [] } = {}) {
     WEEKLY_TRACKING_USD[w.dispatcherId][monthKey] ??= {};
     WEEKLY_TRACKING_USD[w.dispatcherId][monthKey][field] =
       w.trackingFeeAmount ?? null;
+    WEEKLY_TRACKING_BASIS_USD[w.dispatcherId] ??= {};
+    WEEKLY_TRACKING_BASIS_USD[w.dispatcherId][monthKey] ??= {};
+    WEEKLY_TRACKING_BASIS_USD[w.dispatcherId][monthKey][field] =
+      w.trackingBasisAmount ?? null;
+    WEEKLY_TRACKING_EXCLUDED_LOADS[w.dispatcherId] ??= {};
+    WEEKLY_TRACKING_EXCLUDED_LOADS[w.dispatcherId][monthKey] ??= {};
+    WEEKLY_TRACKING_EXCLUDED_LOADS[w.dispatcherId][monthKey][field] =
+      w.trackingExcludedLoadCount ?? null;
     WEEKLY_GROSS_PERCENTAGES[w.dispatcherId] ??= {};
     WEEKLY_GROSS_PERCENTAGES[w.dispatcherId][monthKey] ??= {};
     WEEKLY_GROSS_PERCENTAGES[w.dispatcherId][monthKey][field] =
@@ -87,6 +101,13 @@ export function setPayrollData({ weeks = [], usdRates = [] } = {}) {
     const trackingFee = w.trackingFeeAmount;
     WEEKLY_TRACKING_HISTORY[w.dispatcherId][monthKey][field] =
       rate && trackingFee != null ? trackingFee * rate.ratePkrPerUsd : null;
+    WEEKLY_TRACKING_BASIS_HISTORY[w.dispatcherId] ??= {};
+    WEEKLY_TRACKING_BASIS_HISTORY[w.dispatcherId][monthKey] ??= {};
+    const trackingBasis = w.trackingBasisAmount;
+    WEEKLY_TRACKING_BASIS_HISTORY[w.dispatcherId][monthKey][field] =
+      rate && trackingBasis != null
+        ? trackingBasis * rate.ratePkrPerUsd
+        : null;
 
     if (pkr != null) {
       YEARLY_GROSS_HISTORY[w.dispatcherId] ??= {};

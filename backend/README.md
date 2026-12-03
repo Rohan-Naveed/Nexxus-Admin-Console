@@ -164,12 +164,27 @@ npm run sync:simulate
 
 The simulator reads the selected dispatcher's sheet link from PostgreSQL and
 fetches that sheet using the configured service account. It prints the
-resolved sheet data and the proposed `payroll_weeks` and `sync_history` rows,
+resolved sheet data, loads excluded from tracking by driver name, eligible
+commission subtotal, and the proposed `payroll_weeks` and `sync_history` rows,
 but never inserts or updates either table and does not call the admin console.
 It does not enforce the manual-sync calendar/end-date eligibility checks, so
 it can be used to test a sheet week before that week is eligible for a real
 sync. A `no_data` result previews a `sync_history` entry and confirms that no
 `payroll_weeks` upsert would occur.
+
+Tracking income uses the per-load commission values in the configured
+commission column, including only rows whose driver name in the configured
+driver-name column is not listed in `tracking_excluded_drivers`. Weekly gross
+continues to use the weekly total cell (or the full commission-column sum when
+that cell is empty), so this exclusion does not change gross or payroll
+calculations. Apply migrations 011, 012, and 013 before syncing with
+exclusions:
+011 creates the admin-managed exclusion list, and 012 stores the eligible
+commission basis while preserving the previous tracking basis for historical
+weeks. 013 stores the number of excluded loads; this count is unknown for
+weeks synced before the migration and is shown as unavailable in the Tracking
+tab. The Tracking tab derives eligible gross from the stored eligible
+commission basis and the gross percentage snapshot for each week.
 
 ## API reference
 

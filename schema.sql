@@ -125,6 +125,8 @@ CREATE TABLE payroll_weeks (
     gross_percentage NUMERIC(8,4) NOT NULL,
     tracking_percentage NUMERIC(8,4) NOT NULL,
     tracking_fee_amount NUMERIC(14,4),                   -- USD, snapshot generated at sync time
+    tracking_basis_amount NUMERIC(14,4),                  -- commission subtotal for loads eligible for tracking
+    tracking_excluded_load_count INTEGER CHECK (tracking_excluded_load_count >= 0),
 
     synced_at       TIMESTAMPTZ,                         -- last time the sync service wrote/updated this row
     sync_source     TEXT NOT NULL DEFAULT 'google_sheets',

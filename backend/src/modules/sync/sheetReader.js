@@ -9,6 +9,8 @@
 //   * Each load row has the 2.5% commission in the commission column.
 //     "Gross" for a week is that weekly total (= sum of the commission
 //     column for the block).
+//   * Driver names are read from the driver-name column so tracking income
+//     can exclude selected drivers without changing weekly gross.
 //   * Loads carry no date: the WEEK block is the only thing that says
 //     which week a load belongs to.
 //   * Saturday / Sunday bars between blocks are ignored.
@@ -61,6 +63,7 @@ function parseSheet(
   displayValues = values,
 ) {
   const labelCol = colToIndex(columns.weekLabelColumn);
+  const driverNameCol = colToIndex(columns.driverNameColumn || "B");
   const commissionCol = colToIndex(columns.commissionColumn);
   const totalCol = colToIndex(columns.weeklyTotalColumn);
   const warnings = [];
@@ -138,12 +141,24 @@ function parseSheet(
 
     let sum = 0;
     let loads = 0;
+    let missingDriverNames = 0;
+    const loadRows = [];
     let total = null;
     for (let r = ev.row; r <= endRow; r += 1) {
       const commission = cell(r, commissionCol);
+      const rawDriverName = cell(r, driverNameCol);
+      const driverName =
+        typeof rawDriverName === "string" ? rawDriverName.trim() : "";
       if (isNumber(commission)) {
         sum += commission;
         loads += 1;
+        if (!driverName) missingDriverNames += 1;
+      }
+      if (driverName || isNumber(commission)) {
+        loadRows.push({
+          driverName,
+          commission: isNumber(commission) ? commission : 0,
+        });
       }
       const t = cell(r, totalCol);
       if (total === null && isNumber(t)) total = t;
@@ -161,6 +176,8 @@ function parseSheet(
       startRow: ev.row + 1,
       endRow: endRow + 1,
       loads,
+      missingDriverNames,
+      loadRows,
       sum,
       total,
     };
@@ -171,7 +188,13 @@ function parseSheet(
 
 // Decide what a parsed block means for a given month/week.
 // -> { status: "success", gross, note } | { status: "no_data", reason }
-function resolveWeek(parsed, year, month, weekNumber) {
+function resolveWeek(
+  parsed,
+  year,
+  month,
+  weekNumber,
+  excludedDriverNames = [],
+) {
   const monthEntry = parsed.months[`${year}-${month}`];
   if (!monthEntry) {
     return {
@@ -195,18 +218,81 @@ function resolveWeek(parsed, year, month, weekNumber) {
   }
 
   const round4 = (n) => Math.round(n * 10000) / 10000;
+  const excludedNames = new Set(
+    excludedDriverNames.map((name) => String(name).trim().toLowerCase()),
+  );
+  const excludedLoads = block.loadRows.filter((load) =>
+    excludedNames.has(load.driverName.toLowerCase()),
+  ).length;
+  const trackingExcludedLoadCount =
+    block.loadRows.length > 0 || excludedNames.size === 0 || block.total === 0
+      ? excludedLoads
+      : null;
+  const trackingBasisAmount = (() => {
+    if (block.loads > 0 && excludedLoads > 0) {
+      return round4(
+        block.loadRows.reduce(
+          (sum, load) =>
+            sum +
+            (excludedNames.has(load.driverName.toLowerCase())
+              ? 0
+              : load.commission),
+          0,
+        ),
+      );
+    }
+    if (block.loads > 0) {
+      return round4(block.total === null ? block.sum : block.total);
+    }
+    if (
+      block.total !== null &&
+      (excludedNames.size === 0 || block.total === 0)
+    ) {
+      return round4(block.total);
+    }
+    return null;
+  })();
+  const notes = [];
+  if (block.missingDriverNames > 0) {
+    notes.push(
+      `${block.missingDriverNames} load(s) had no driver name and were included in tracking income because they do not match an exclusion.`,
+    );
+  }
+  if (
+    block.loads === 0 &&
+    block.total !== null &&
+    block.total !== 0 &&
+    excludedNames.size > 0
+  ) {
+    notes.push(
+      "No numeric per-load commissions were found; tracking income was left unset because excluded-driver amounts cannot be determined.",
+    );
+  }
+
   if (block.total === null) {
+    notes.unshift(
+      "Weekly total cell was empty; used the sum of the commission column.",
+    );
     return {
       status: "success",
       gross: round4(block.sum),
-      note: "Weekly total cell was empty; used the sum of the commission column.",
+      trackingBasisAmount,
+      trackingExcludedLoadCount,
+      note: notes.join(" "),
     };
   }
-  const note =
-    Math.abs(block.total - block.sum) > 0.01
-      ? `Weekly total (${round4(block.total)}) differs from the row sum (${round4(block.sum)}); used the weekly total.`
-      : null;
-  return { status: "success", gross: round4(block.total), note };
+  if (Math.abs(block.total - block.sum) > 0.01) {
+    notes.unshift(
+      `Weekly total (${round4(block.total)}) differs from the row sum (${round4(block.sum)}); used the weekly total for gross.`,
+    );
+  }
+  return {
+    status: "success",
+    gross: round4(block.total),
+    trackingBasisAmount,
+    trackingExcludedLoadCount,
+    note: notes.length ? notes.join(" ") : null,
+  };
 }
 
 // ---- Google API access -------------------------------------------------

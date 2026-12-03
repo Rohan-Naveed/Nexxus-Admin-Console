@@ -94,17 +94,23 @@ function monthOptions(count = 12) {
 const monthKey = (m) => `${m.year}-${m.month}`;
 const monthLabel = (m) => `${MONTH_NAMES[m.month - 1]} ${m.year}`;
 
-function trackingFeeForGross(gross, grossPercentage, trackingPercentage) {
+function trackingFeeForBasis(basis, grossPercentage, trackingPercentage) {
   const grossRate = Number(grossPercentage);
   if (grossRate <= 0) return 0;
   return (
-    (Number(gross) / (grossRate / 100)) * (Number(trackingPercentage) / 100)
+    (Number(basis) / (grossRate / 100)) * (Number(trackingPercentage) / 100)
   );
 }
 
 function getReratePreview(status, payload, trackingProperties) {
   if (!status || !trackingProperties) {
-    return { count: 0, oldTotal: 0, newTotal: 0, delta: 0 };
+    return {
+      count: 0,
+      unavailableCount: 0,
+      oldTotal: 0,
+      newTotal: 0,
+      delta: 0,
+    };
   }
 
   const dispatcherIds =
@@ -117,6 +123,7 @@ function getReratePreview(status, payload, trackingProperties) {
       : payload.weeks.map(Number),
   );
   let count = 0;
+  let unavailableCount = 0;
   let oldTotal = 0;
   let newTotal = 0;
 
@@ -126,26 +133,40 @@ function getReratePreview(status, payload, trackingProperties) {
       if (!weekNumbers.has(week.weekNumber) || !week.canSync) return;
       if (dispatcherIds === null && week.state === "not_active") return;
       if (week.grossAmount == null) return;
+      const trackingBasisAmount =
+        week.trackingBasisAmount === undefined
+          ? week.grossAmount
+          : week.trackingBasisAmount;
+      if (trackingBasisAmount == null) {
+        unavailableCount += 1;
+        return;
+      }
 
       const oldFee =
         week.trackingFeeAmount == null
-          ? trackingFeeForGross(
-              week.grossAmount,
+          ? trackingFeeForBasis(
+              trackingBasisAmount,
               week.grossPercentage,
               week.trackingPercentage,
             )
           : Number(week.trackingFeeAmount);
       count += 1;
       oldTotal += oldFee;
-      newTotal += trackingFeeForGross(
-        week.grossAmount,
+      newTotal += trackingFeeForBasis(
+        trackingBasisAmount,
         trackingProperties.grossPercentage,
         trackingProperties.trackingPercentage,
       );
     });
   });
 
-  return { count, oldTotal, newTotal, delta: newTotal - oldTotal };
+  return {
+    count,
+    unavailableCount,
+    oldTotal,
+    newTotal,
+    delta: newTotal - oldTotal,
+  };
 }
 
 function TriggerBadge({ trigger }) {
@@ -355,10 +376,14 @@ export default function SyncCenterTab({
     const reRate = applyCurrentTrackingRates;
     if (reRate) {
       const preview = getReratePreview(status, payload, trackingProperties);
-      if (preview.count > 0) {
+      if (preview.count > 0 || preview.unavailableCount > 0) {
         const delta = `${preview.delta >= 0 ? "+" : "-"}${fmtSheetAmount(Math.abs(preview.delta))}`;
+        const unavailableNote =
+          preview.unavailableCount > 0
+            ? `\n${preview.unavailableCount} synced entries have no saved per-load basis and are omitted from this preview; the sync will recalculate from the sheet where row details are available.`
+            : "";
         const confirmed = window.confirm(
-          `Apply current rates (${trackingProperties.grossPercentage}% gross, ${trackingProperties.trackingPercentage}% tracking) to ${preview.count} already-synced dispatcher-week entries?\n\nTracking income: ${fmtSheetAmount(preview.oldTotal)} → ${fmtSheetAmount(preview.newTotal)} (${delta}).\n\nPreview uses saved gross. If gross in Google Sheets has changed, the final totals may differ. Continue?`,
+          `Apply current rates (${trackingProperties.grossPercentage}% gross, ${trackingProperties.trackingPercentage}% tracking) to the selected dispatcher-week entries?\n\nTracking income preview (${preview.count} entries): ${fmtSheetAmount(preview.oldTotal)} → ${fmtSheetAmount(preview.newTotal)} (${delta}).${unavailableNote}\n\nPreview uses the saved tracking-eligible commission basis. If the sheet or exclusion list has changed since the last sync, the final totals may differ. Continue?`,
         );
         if (!confirmed) return;
       }

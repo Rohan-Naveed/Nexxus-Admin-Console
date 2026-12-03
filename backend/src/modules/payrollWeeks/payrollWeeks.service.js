@@ -15,6 +15,14 @@ function toApiShape(row) {
     trackingPercentage: Number(row.tracking_percentage),
     trackingFeeAmount:
       row.tracking_fee_amount === null ? null : Number(row.tracking_fee_amount),
+    trackingBasisAmount:
+      row.tracking_basis_amount === null
+        ? null
+        : Number(row.tracking_basis_amount),
+    trackingExcludedLoadCount:
+      row.tracking_excluded_load_count === null
+        ? null
+        : Number(row.tracking_excluded_load_count),
     syncedAt: row.synced_at,
     syncSource: row.sync_source,
   };
@@ -81,6 +89,8 @@ async function syncWeek({
   periodMonth,
   weekNumber,
   grossAmount,
+  trackingBasisAmount,
+  trackingExcludedLoadCount,
   syncSource,
   grossPercentage,
   trackingPercentage,
@@ -108,10 +118,32 @@ async function syncWeek({
       "A valid trackingPercentage from Settings is required.",
     );
   }
+  if (
+    trackingBasisAmount !== null &&
+    trackingBasisAmount !== undefined &&
+    (!Number.isFinite(Number(trackingBasisAmount)) ||
+      Number(trackingBasisAmount) < 0)
+  ) {
+    throw new ApiError(
+      400,
+      "trackingBasisAmount must be zero or a positive number.",
+    );
+  }
+  if (
+    trackingExcludedLoadCount !== null &&
+    trackingExcludedLoadCount !== undefined &&
+    (!Number.isInteger(Number(trackingExcludedLoadCount)) ||
+      Number(trackingExcludedLoadCount) < 0)
+  ) {
+    throw new ApiError(
+      400,
+      "trackingExcludedLoadCount must be a non-negative whole number.",
+    );
+  }
   const trackingFeeAmount =
-    grossAmount == null
+    grossAmount == null || trackingBasisAmount == null
       ? null
-      : (Number(grossAmount) / (Number(grossPercentage) / 100)) *
+      : (Number(trackingBasisAmount) / (Number(grossPercentage) / 100)) *
         (Number(trackingPercentage) / 100);
 
   const rows = await dbQuery(
@@ -127,6 +159,8 @@ async function syncWeek({
       trackingPercentage,
       trackingFeeAmount,
       recalculateTrackingRates,
+      trackingBasisAmount ?? null,
+      trackingExcludedLoadCount ?? null,
     ],
     "payrollWeeks.upsert",
   );

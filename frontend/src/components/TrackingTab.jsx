@@ -8,6 +8,9 @@ import {
   WEEKLY_GROSS_PERCENTAGES,
   WEEKLY_GROSS_USD,
   WEEKLY_TRACKING_HISTORY,
+  WEEKLY_TRACKING_BASIS_HISTORY,
+  WEEKLY_TRACKING_BASIS_USD,
+  WEEKLY_TRACKING_EXCLUDED_LOADS,
   WEEKLY_TRACKING_PERCENTAGES,
   WEEKLY_TRACKING_USD,
 } from "../data/payrollHistory";
@@ -30,6 +33,30 @@ function fmtUsd(value) {
   return (
     "$" +
     (Number(value) || 0).toLocaleString("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })
+  );
+}
+
+function fmtTrackingMoney(amountPkr, amountUsd, currency) {
+  const amount = currency === "USD" ? amountUsd : amountPkr;
+  const symbol = currency === "USD" ? "$" : "₨";
+  return (
+    symbol +
+    (Number(amount) || 0).toLocaleString("en-US", {
+      minimumFractionDigits: 3,
+      maximumFractionDigits: 3,
+    })
+  );
+}
+
+function fmtEligibleGross(amountPkr, amountUsd, currency) {
+  const amount = currency === "USD" ? amountUsd : amountPkr;
+  const symbol = currency === "USD" ? "$" : "₨";
+  return (
+    symbol +
+    (Number(amount) || 0).toLocaleString("en-US", {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     })
@@ -72,6 +99,12 @@ export default function TrackingTab({
           WEEKLY_TRACKING_USD[dispatcher.id]?.[monthKey] ?? {};
         const trackingPkrWeeks =
           WEEKLY_TRACKING_HISTORY[dispatcher.id]?.[monthKey] ?? {};
+        const trackingBasisUsdWeeks =
+          WEEKLY_TRACKING_BASIS_USD[dispatcher.id]?.[monthKey] ?? {};
+        const trackingBasisPkrWeeks =
+          WEEKLY_TRACKING_BASIS_HISTORY[dispatcher.id]?.[monthKey] ?? {};
+        const excludedLoadWeeks =
+          WEEKLY_TRACKING_EXCLUDED_LOADS[dispatcher.id]?.[monthKey] ?? {};
         const grossPercentWeeks =
           WEEKLY_GROSS_PERCENTAGES[dispatcher.id]?.[monthKey] ?? {};
         const trackingPercentWeeks =
@@ -101,6 +134,9 @@ export default function TrackingTab({
             trackingPercentage: Number(trackingPercentWeeks[weekField]),
             trackingFeeUsd: Number(trackingUsdWeeks[weekField]) || 0,
             trackingFeePkr: Number(trackingPkrWeeks[weekField]) || 0,
+            trackingEligibleUsd: trackingBasisUsdWeeks[weekField] ?? null,
+            trackingEligiblePkr: trackingBasisPkrWeeks[weekField] ?? null,
+            excludedLoadCount: excludedLoadWeeks[weekField] ?? null,
           };
         });
         if (view === "weekly") {
@@ -114,6 +150,27 @@ export default function TrackingTab({
           (sum, row) => sum + row.driverRevenueUsd,
           0,
         );
+        const trackingEligibleUsd = weeklyRows.some(
+          (row) => row.trackingEligibleUsd == null,
+        )
+          ? null
+          : weeklyRows.reduce(
+              (sum, row) => sum + row.trackingEligibleUsd,
+              0,
+            );
+        const trackingEligiblePkr = weeklyRows.some(
+          (row) => row.trackingEligiblePkr == null,
+        )
+          ? null
+          : weeklyRows.reduce(
+              (sum, row) => sum + row.trackingEligiblePkr,
+              0,
+            );
+        const excludedLoadCount = weeklyRows.some(
+          (row) => row.excludedLoadCount == null,
+        )
+          ? null
+          : weeklyRows.reduce((sum, row) => sum + row.excludedLoadCount, 0);
         dispatchRows.push({
           dispatcherId: dispatcher.id,
           dispatcherName: dispatcher.alias || dispatcher.name,
@@ -123,6 +180,9 @@ export default function TrackingTab({
             weeklyRows.map((row) => row.grossPercentage),
           ),
           driverRevenueUsd,
+          trackingEligibleUsd,
+          trackingEligiblePkr,
+          excludedLoadCount,
           trackingPercentageLabel: percentageSummary(
             weeklyRows.map((row) => row.trackingPercentage),
           ),
@@ -145,6 +205,14 @@ export default function TrackingTab({
     currency === "USD"
       ? fmtUsd(amountUsd)
       : fmtMoney(amountPkr, "PKR", usdPerPkr);
+  const displayTrackingMoney = (amountPkr, amountUsd) =>
+    fmtTrackingMoney(amountPkr, amountUsd, currency);
+  const displayTrackingBasis = (amountPkr, amountUsd) => {
+    const amount = currency === "USD" ? amountUsd : amountPkr;
+    return amount == null
+      ? "—"
+      : fmtEligibleGross(amountPkr, amountUsd, currency);
+  };
 
   const totalTrackingPkr = rows.reduce(
     (sum, row) => sum + row.trackingFeePkr,
@@ -186,7 +254,9 @@ export default function TrackingTab({
               {monthKey ? getMonthLabel(monthKey) : "No period selected"}
             </span>
           </div>
-          <strong>{displayMoney(totalTrackingPkr, totalTrackingUsd)}</strong>
+          <strong>
+            {displayTrackingMoney(totalTrackingPkr, totalTrackingUsd)}
+          </strong>
         </div>
         <div className="period-picker-controls tracking-period-controls">
           <div className="period-picker-field">
@@ -255,6 +325,8 @@ export default function TrackingTab({
                         "Dispatcher",
                         "Week",
                         "Gross",
+                        "Tracking-eligible gross",
+                        "Loads excluded",
                         "Gross %",
                         "Driver revenue (USD)",
                         "Tracking %",
@@ -264,6 +336,8 @@ export default function TrackingTab({
                         "Dispatcher",
                         "Weeks",
                         "Gross",
+                        "Tracking-eligible gross",
+                        "Loads excluded",
                         "Gross %",
                         "Driver revenue (USD)",
                         "Tracking %",
@@ -289,6 +363,15 @@ export default function TrackingTab({
                       {displayMoney(row.grossPkr, row.grossUsd)}
                     </td>
                     <td className="table-cell">
+                      {displayTrackingBasis(
+                        row.trackingEligiblePkr,
+                        row.trackingEligibleUsd,
+                      )}
+                    </td>
+                    <td className="table-cell">
+                      {row.excludedLoadCount ?? "—"}
+                    </td>
+                    <td className="table-cell">
                       {view === "weekly"
                         ? percentageLabel(row.grossPercentage)
                         : row.grossPercentageLabel}
@@ -302,7 +385,10 @@ export default function TrackingTab({
                         : row.trackingPercentageLabel}
                     </td>
                     <td className="table-cell table-cell-strong">
-                      {displayMoney(row.trackingFeePkr, row.trackingFeeUsd)}
+                      {displayTrackingMoney(
+                        row.trackingFeePkr,
+                        row.trackingFeeUsd,
+                      )}
                     </td>
                   </tr>
                 ))}
