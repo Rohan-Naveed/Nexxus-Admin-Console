@@ -183,6 +183,20 @@ CREATE TABLE properties (
     updated_by      TEXT
 );
 
+-- Driver names on this list are excluded from tracking-income calculations.
+-- Names are matched case-insensitively after trimming whitespace.
+CREATE TABLE tracking_excluded_drivers (
+    id              SERIAL PRIMARY KEY,
+    driver_name     TEXT NOT NULL CHECK (btrim(driver_name) <> ''),
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    created_by      TEXT,
+    updated_by      TEXT
+);
+
+CREATE UNIQUE INDEX idx_tracking_excluded_drivers_name
+    ON tracking_excluded_drivers (lower(btrim(driver_name)));
+
 INSERT INTO properties (property_key, numeric_value) VALUES
     ('gross_percentage', 2.5000),
     ('tracking_percentage', 0.5000)
