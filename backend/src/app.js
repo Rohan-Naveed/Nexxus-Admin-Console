@@ -16,6 +16,7 @@ const salarySlipsRoutes = require("./modules/salarySlips/salarySlips.routes");
 const syncRoutes = require("./modules/sync/sync.routes");
 const calendarRoutes = require("./modules/calendar/calendar.routes");
 const notificationsRoutes = require("./modules/notifications/notifications.routes");
+const trackingExclusionsRoutes = require("./modules/trackingExclusions/trackingExclusions.routes");
 
 const app = express();
 
@@ -42,6 +43,7 @@ app.use("/api/salary-slips", requireAdmin, salarySlipsRoutes);
 app.use("/api/sync", requireAdmin, syncRoutes);
 app.use("/api/calendar", requireAdmin, calendarRoutes);
 app.use("/api/notifications", requireAdmin, notificationsRoutes);
+app.use("/api/tracking-exclusions", requireAdmin, trackingExclusionsRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

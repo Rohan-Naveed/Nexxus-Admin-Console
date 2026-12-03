@@ -43,6 +43,11 @@
     "selectTracking": "SELECT property_key, numeric_value, updated_at, updated_by FROM properties WHERE property_key IN ('gross_percentage', 'tracking_percentage')",
     "upsertTracking": "INSERT INTO properties (property_key, numeric_value, updated_by) VALUES ('gross_percentage', $1, $3), ('tracking_percentage', $2, $3) ON CONFLICT (property_key) DO UPDATE SET numeric_value = EXCLUDED.numeric_value, updated_by = EXCLUDED.updated_by, updated_at = now() RETURNING property_key, numeric_value, updated_at, updated_by"
   },
+  "trackingExcludedDrivers": {
+    "selectAll": "SELECT * FROM tracking_excluded_drivers ORDER BY lower(btrim(driver_name)), id",
+    "insert": "INSERT INTO tracking_excluded_drivers (driver_name, created_by, updated_by) VALUES ($1, $2, $2) RETURNING *",
+    "delete": "DELETE FROM tracking_excluded_drivers WHERE id = $1"
+  },
   "expenseCategories": {
     "selectAll": "SELECT c.*, COUNT(e.id)::int AS usage_count FROM expense_categories c LEFT JOIN expenses e ON e.category_key = c.key GROUP BY c.key ORDER BY c.label ASC",
     "selectActive": "SELECT * FROM expense_categories WHERE is_active = TRUE ORDER BY label ASC",

@@ -15,6 +15,7 @@ import {
   AlertTriangle,
   LogOut,
   Activity,
+  SlidersHorizontal,
 } from "lucide-react";
 import ThemeToggle from "./components/ThemeToggle";
 import { createDispatcherService } from "./services/dispatcherService";
@@ -25,6 +26,7 @@ import { createFinesService } from "./services/finesService";
 import { createSyncService } from "./services/syncService";
 import { createPayrollService } from "./services/payrollService";
 import { createCalendarService } from "./services/calendarService";
+import { createTrackingExclusionService } from "./services/trackingExclusionService";
 import { setCalendarWeeks, getPeriodMonth } from "./utils/periods";
 import { setPayrollData } from "./data/payrollHistory";
 import { getDispatcherGrossFigures } from "./utils/payrollHistoryCalc";
@@ -59,6 +61,7 @@ import DispatcherFormModal from "./components/DispatcherFormModal";
 import PeriodDateBanner from "./components/PeriodDateBanner";
 import TrackingTab from "./components/TrackingTab";
 import PropertiesTab from "./components/PropertiesTab";
+import TrackingExclusionsTab from "./components/TrackingExclusionsTab";
 
 const iconMap = {
   LayoutDashboard,
@@ -72,6 +75,7 @@ const iconMap = {
   CalendarDays,
   Tags,
   Activity,
+  SlidersHorizontal,
 };
 
 export default function AdminConsole({ user, onLogout, theme, onToggleTheme }) {
@@ -119,6 +123,9 @@ export default function AdminConsole({ user, onLogout, theme, onToggleTheme }) {
   const syncService = useRef(createSyncService()).current;
   const payrollService = useRef(createPayrollService()).current;
   const calendarService = useRef(createCalendarService()).current;
+  const trackingExclusionService = useRef(
+    createTrackingExclusionService(),
+  ).current;
 
   // The admin-set weeks power every week/period calculation in the app
   // (see utils/periods.js). Load them once, and again whenever the admin
@@ -571,7 +578,8 @@ export default function AdminConsole({ user, onLogout, theme, onToggleTheme }) {
   const effectiveTab =
     activeTab === "payroll-overview" ||
     activeTab === "reports-overview" ||
-    activeTab === "properties-overview"
+    activeTab === "properties-overview" ||
+    activeTab === "administration-overview"
       ? groupSubTab
       : activeTab;
 
@@ -591,6 +599,7 @@ export default function AdminConsole({ user, onLogout, theme, onToggleTheme }) {
     "sync",
     "expense-categories",
     "deduction-categories",
+    "tracking-exclusions",
   ]);
   const showPeriodControls = !periodlessTabs.has(effectiveTab);
   const currentPeriodKey = (() => {
@@ -802,6 +811,8 @@ export default function AdminConsole({ user, onLogout, theme, onToggleTheme }) {
               onArchive={archiveDeductionCategory}
               onDelete={deleteDeductionCategory}
             />
+          ) : effectiveTab === "tracking-exclusions" ? (
+            <TrackingExclusionsTab service={trackingExclusionService} />
           ) : effectiveTab === "overview" ? (
             <OverviewTab
               dispatchers={dispatchers}

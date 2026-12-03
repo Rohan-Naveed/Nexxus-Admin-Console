@@ -33,6 +33,14 @@ export const NAV_ITEMS = [
       { key: "deduction-categories", label: "Deduction Categories" },
     ],
   },
+  {
+    key: "administration-overview",
+    label: "Administration",
+    icon: "SlidersHorizontal",
+    children: [
+      { key: "tracking-exclusions", label: "Tracking Income Exclusions" },
+    ],
+  },
   { key: "tracking", label: "Tracking", icon: "Activity" },
   { key: "calendar", label: "Week Calendar", icon: "CalendarDays" },
   { key: "sync", label: "Sync Center", icon: "RefreshCw" },
@@ -132,6 +140,12 @@ export const TAB_DEFINITIONS = [
     key: "deduction-categories",
     label: "Deduction Categories",
     subtitle: "Manage the deduction categories recorded against employees.",
+  },
+  {
+    key: "tracking-exclusions",
+    label: "Tracking Income Exclusions",
+    subtitle:
+      "Manage driver names whose loads should not generate tracking income.",
   },
   {
     key: "tracking",
